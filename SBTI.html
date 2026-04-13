@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>24H 脆皮牛马/科研精神状态波形图 V4 - Y2K Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=VT323&family=DotGothic16&family=Noto+Sans+SC:wght@400;700;900&display=swap');
+
+        :root {
+            /* Y2K / Windows 95 / Vaporwave Palette based on references */
+            --bg-base: #ccff00; /* Toxic neon yellow-green from Ref 1 */
+            --card-bg: #ff00ff; /* Hot pink from Ref 1 */
+            --text-main: #ffffff; /* White text on pink cards */
+            --text-alt: #171717; /* Black text on green bg */
+            --border-color: #0000ff; /* Deep blue from Ref 2 for contrast */
+            --accent-green: #00ff00; /* Windows green */
+            --accent-pink: #ff00ff;
+            
+            --font-pixel: 'VT323', 'DotGothic16', monospace;
+            --font-ui: 'Noto Sans SC', sans-serif;
+        }
+
+        body.theme-dark {
+            --bg-base: #0000aa; /* Deep Windows BSOD Blue from Ref 2 */
+            --card-bg: #000000; /* Pure black cards */
+            --text-main: #00ff00; /* Hacker green text */
+            --text-alt: #ffffff; /* White text for contrast */
+            --border-color: #ffffff; /* White borders for stark contrast on blue/black */
+            --accent-green: #ccff00; /* Toxic green accents */
+            --accent-pink: #ff00ff; /* Pink accents */
+        }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            font-family: var(--font-pixel);
+            margin: 0;
+            min-height: 100vh;
+            overflow: hidden;
+            perspective: 1200px;
+            /* Grid background from Ref 1 */
+            background-image: 
+                linear-gradient(var(--border-color) 1px, transparent 1px),
+                linear-gradient(90deg, var(--border-color) 1px, transparent 1px);
+            background-size: 50px 50px;
+            background-position: center center;
+            transition: background-color 0.3s;
+        }
+
+        /* Scanline overlay for CRT effect */
+        body::after {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 999;
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+        }
+
+        /* --- Pixelated Liquid Clock (Replaces Gooey) --- */
+        #liquid-clock-container {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 60vmin;
+            height: 60vmin;
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0.6; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            /* Remove gooey filter, use pixelation instead via canvas or CSS steps */
+            /* For CSS only, we use sharp borders and step-end animations */
+        }
+
+        /* We will use a retro 3D rotating orb or pixelated blobs */
+        .blob {
+            position: absolute;
+            background-color: var(--card-bg);
+            border: 4px solid var(--border-color);
+            width: 40%;
+            height: 40%;
+            /* Pixelated border radius */
+            border-radius: 30% 70% 70% 30% / 30% 30% 70% 70%;
+            transition: all 1.5s cubic-bezier(0.19, 1, 0.22, 1);
+            box-shadow: 
+                inset -10px -10px 0px rgba(0,0,0,0.5),
+                10px 10px 0px var(--border-color);
+        }
+
+        /* Clock Elements */
+        .clock-center {
+            position: absolute;
+            width: 8%;
+            height: 8%;
+            background-color: var(--border-color); 
+            border: 2px solid #fff;
+            border-radius: 0; /* Square for pixel look */
+            z-index: 10;
+        }
+        .clock-hand {
+            position: absolute;
+            background-color: var(--border-color);
+            transform-origin: bottom center;
+            z-index: 5;
+            bottom: 50%;
+            transition: transform 1s cubic-bezier(0.19, 1, 0.22, 1);
+            border: 2px solid #fff;
+        }
+        .minute-hand {
+            width: 4%;
+            height: 45%;
+        }
+        .hour-hand {
+            width: 6%;
+            height: 30%;
+        }
+
+        /* HUD - Windows 95 Taskbar style */
+        .hud-corner {
+            position: fixed;
+            z-index: 50;
+            font-size: 1rem; 
+            text-transform: uppercase;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            color: var(--text-alt);
+            background: #c0c0c0;
+            border: 2px solid;
+            border-top-color: #ffffff;
+            border-left-color: #ffffff;
+            border-right-color: #808080;
+            border-bottom-color: #808080;
+            padding: 4px 8px;
+            font-family: var(--font-pixel);
+        }
+        
+        body.theme-dark .hud-corner {
+            background: #000000;
+            color: #00ff00;
+            border-top-color: #00ff00;
+            border-left-color: #00ff00;
+            border-right-color: #008800;
+            border-bottom-color: #008800;
+        }
+
+        .hud-tl { top: 1rem; left: 1rem; pointer-events: none; }
+        .hud-tr { top: 1rem; right: 1rem; text-align: right; pointer-events: none; }
+        .hud-bl { bottom: 1rem; left: 1rem; pointer-events: auto; display: flex; flex-direction: column; gap: 4px; }
+        .hud-br { bottom: 1rem; right: 1rem; text-align: right; }
+        
+        body.theme-dark .option-btn {
+            background: #0000aa;
+            color: #ffffff;
+        }
+
+        @media (min-width: 768px) {
+            .hud-corner { font-size: 1.2rem; padding: 8px 12px; }
+            .hud-tl { top: 1.5rem; left: 1.5rem; }
+            .hud-tr { top: 1.5rem; right: 1.5rem; }
+            .hud-bl { bottom: 1.5rem; left: 1.5rem; flex-direction: row; gap: 8px; }
+            .hud-br { bottom: 1.5rem; right: 1.5rem; }
+        }
+
+        /* Win95 Buttons */
+        .win-btn {
+            background: #c0c0c0;
+            color: #000;
+            border: 2px solid;
+            border-top-color: #ffffff;
+            border-left-color: #ffffff;
+            border-right-color: #808080;
+            border-bottom-color: #808080;
+            padding: 0.25rem 0.5rem;
+            cursor: pointer;
+            font-family: var(--font-pixel);
+            font-size: 1rem;
+            text-transform: uppercase;
+        }
+        .win-btn:active {
+            border-top-color: #808080;
+            border-left-color: #808080;
+            border-right-color: #ffffff;
+            border-bottom-color: #ffffff;
+            padding: 0.35rem 0.4rem 0.15rem 0.6rem; /* Shift text down/right */
+        }
+        .win-btn:disabled {
+            color: #808080;
+            text-shadow: 1px 1px #fff;
+            cursor: not-allowed;
+        }
+
+        body.theme-dark .win-btn {
+            background: #000000;
+            color: #00ff00;
+            border-top-color: #00ff00;
+            border-left-color: #00ff00;
+            border-right-color: #008800;
+            border-bottom-color: #008800;
+        }
+        body.theme-dark .win-btn:active {
+            border-top-color: #008800;
+            border-left-color: #008800;
+            border-right-color: #00ff00;
+            border-bottom-color: #00ff00;
+        }
+        body.theme-dark .win-btn:disabled {
+            color: #008800;
+            text-shadow: none;
+        }
+
+        .chaos-space {
+            position: absolute;
+            top: 50%; left: 50%; width: 0; height: 0;
+            transform-style: preserve-3d;
+            z-index: 10;
+        }
+
+        /* Error Dialog Style for Scatter Cards */
+        .scatter-card {
+            position: absolute;
+            width: 260px; /* Smaller for mobile */
+            height: auto;
+            min-height: 180px;
+            background: #c0c0c0;
+            color: #000;
+            border: 2px solid;
+            border-top-color: #ffffff;
+            border-left-color: #ffffff;
+            border-right-color: #808080;
+            border-bottom-color: #808080;
+            padding: 2px;
+            opacity: 0.9;
+            box-shadow: 10px 10px 0px rgba(0,0,0,0.5);
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.8s cubic-bezier(0.19, 1, 0.22, 1), opacity 0.8s;
+            transform-style: preserve-3d;
+            backface-visibility: hidden;
+            font-family: var(--font-ui);
+        }
+        
+        @media (min-width: 768px) {
+            .scatter-card {
+                width: 300px;
+                min-height: 200px;
+            }
+        }
+        
+        body.theme-dark .scatter-card {
+            background: #000000;
+            color: #00ff00;
+            border-top-color: #00ff00;
+            border-left-color: #00ff00;
+            border-right-color: #008800;
+            border-bottom-color: #008800;
+        }
+        
+        .scatter-title-bar {
+            background: #000080;
+            color: white;
+            padding: 2px 4px;
+            font-weight: bold;
+            font-size: 12px;
+            display: flex;
+            justify-content: space-between;
+        }
+        body.theme-dark .scatter-title-bar {
+            background: #0000aa;
+            color: #ffffff;
+        }
+
+        .scatter-content {
+            padding: 1rem;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            font-size: 14px;
+        }
+
+        .scatter-card.entering {
+            opacity: 0;
+            transform: translate3d(0vw, 0vh, 0px) scale(0.5) rotateX(0) rotateY(0) rotateZ(0);
+        }
+        .scatter-card.settled {
+            opacity: 0.9;
+        }
+        .scatter-card.rewinding {
+            opacity: 0 !important;
+            transform: translate3d(0vw, 0vh, 0px) scale(0.5) rotateX(0) rotateY(0) rotateZ(0) !important;
+            transition: transform 0.5s cubic-bezier(0.19, 1, 0.22, 1), opacity 0.5s;
+        }
+
+        .active-card-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100vh;
+            z-index: 40;
+            perspective: 1000px;
+            padding: 1rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none; 
+        }
+
+        /* Main Window / BSOD Style */
+        .main-card {
+            background: var(--card-bg);
+            border: 4px solid var(--border-color);
+            width: 90%; /* better mobile fit */
+            max-width: 500px;
+            min-height: 380px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 10px 10px 0px rgba(0,0,0,1);
+            position: relative;
+            transform-origin: center center;
+            pointer-events: auto; 
+            color: var(--text-main);
+        }
+        
+        @media (min-width: 768px) {
+            .main-card {
+                width: 100%;
+                min-height: 400px;
+                box-shadow: 20px 20px 0px rgba(0,0,0,1);
+            }
+        }
+
+        /* Pixelated animations */
+        .card-enter {
+            animation: pixel-enter 0.5s steps(5, end) both;
+        }
+        @keyframes pixel-enter {
+            0% { transform: scale(0); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .card-exit {
+            animation: pixel-exit 0.5s steps(5, end) both;
+        }
+        @keyframes pixel-exit {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(0); opacity: 0; }
+        }
+
+        .card-enter-reverse {
+            animation: pixel-enter 0.5s steps(5, end) both;
+        }
+        .card-exit-reverse {
+            animation: pixel-exit 0.5s steps(5, end) both;
+        }
+
+        .card-header {
+            border-bottom: 4px solid var(--border-color);
+            padding: 1rem 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 700;
+            font-size: 1.2rem;
+            text-transform: uppercase;
+            background: var(--card-bg);
+        }
+
+        body.theme-dark .card-header {
+            background: #0000aa; /* Blue title bar for BSOD style */
+            color: #ffffff;
+            border-bottom: 4px solid var(--border-color);
+        }
+
+        .card-body {
+            padding: 2rem 1.5rem;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .question-text {
+            font-size: clamp(1.25rem, 3vw, 1.75rem);
+            font-family: var(--font-ui); /* Keep readable for long text */
+            font-weight: 900;
+            line-height: 1.4;
+            margin-bottom: 2rem;
+            text-shadow: 2px 2px 0px #000;
+        }
+
+        .option-btn {
+            border: 2px solid var(--border-color);
+            padding: 1rem;
+            margin-bottom: 0.5rem;
+            font-family: var(--font-ui);
+            font-weight: 700;
+            font-size: 0.9rem;
+            line-height: 1.4;
+            cursor: pointer;
+            transition: all 0.1s;
+            display: flex;
+            gap: 0.75rem;
+            align-items: flex-start;
+            background: #000;
+            color: #fff;
+            position: relative;
+        }
+
+        @media (min-width: 768px) {
+            .option-btn {
+                padding: 1.25rem 1.5rem;
+                margin-bottom: 0.75rem;
+                font-size: 1rem;
+                gap: 1rem;
+            }
+        }
+
+        .option-btn:hover {
+            background: var(--accent-pink);
+            color: #fff;
+            transform: translate(5px, -5px);
+            box-shadow: -5px 5px 0px var(--border-color);
+        }
+
+        body.theme-dark .option-btn:hover {
+            background: #ffffff;
+            color: #0000aa;
+        }
+
+        .option-letter {
+            font-family: var(--font-pixel);
+            font-size: 1.5rem;
+            color: var(--accent-green);
+            margin-top: -0.2rem;
+        }
+
+        /* Final Result Card - BSOD Error Screen look */
+        .result-card {
+            background: var(--card-bg); /* Use theme card background (Pink in light, Black in dark) */
+            color: var(--text-main);
+            border: 8px solid #c0c0c0;
+            border-top-color: #ffffff;
+            border-left-color: #ffffff;
+            border-right-color: #808080;
+            border-bottom-color: #808080;
+            width: 100%;
+            max-width: 800px;
+            padding: 2rem;
+            box-shadow: 15px 15px 0px rgba(0,0,0,1);
+            text-align: left;
+            position: relative;
+            z-index: 60;
+            pointer-events: auto;
+            font-family: var(--font-pixel);
+        }
+        
+        @media (min-width: 768px) {
+            .result-card {
+                padding: 3rem;
+                box-shadow: 30px 30px 0px rgba(0,0,0,1);
+            }
+        }
+
+        body.theme-dark .result-card {
+            background: var(--card-bg); /* Use theme card background (Black) */
+            color: var(--text-main);
+            border-color: #c0c0c0;
+        }
+
+        .black-hole-mode .scatter-card {
+            transform: translate3d(0, 0, -2000px) rotateZ(360deg) scale(0) !important;
+            opacity: 0 !important;
+        }
+        
+        /* Result Page Percentages - Loading Bar Style */
+        .result-bar-container {
+            width: 100%;
+            height: 1.5rem;
+            background: #000;
+            position: relative;
+            margin-bottom: 1.5rem;
+            border: 2px inset #fff;
+            display: flex;
+            padding: 2px;
+        }
+        .result-bar-fill {
+            height: 100%;
+            background: var(--border-color);
+            /* Pixel block pattern */
+            background-image: linear-gradient(90deg, var(--border-color) 0%, var(--border-color) 80%, transparent 80%, transparent 100%);
+            background-size: 20px 100%;
+            transition: width 1s steps(20, end);
+        }
+        .result-bar-label {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 1rem;
+            font-weight: 900;
+            color: #fff;
+            mix-blend-mode: difference;
+            padding: 0 0.5rem;
+        }
+        .label-left { left: 0; }
+        .label-right { right: 0; }
+
+        /* Glitch text */
+        .glitch-text {
+            position: relative;
+            display: inline-block;
+            text-shadow: 2px 2px 0px #000;
+        }
+        .glitch-text::before,
+        .glitch-text::after {
+            content: attr(data-text);
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0.8;
+            background: var(--card-bg);
+        }
+        .glitch-text::before {
+            left: 3px;
+            text-shadow: -2px 0 #ff00ff;
+            clip: rect(24px, 550px, 90px, 0);
+            animation: glitch-anim-2 3s infinite linear alternate-reverse;
+        }
+        .glitch-text::after {
+            left: -3px;
+            text-shadow: -2px 0 #00ff00;
+            clip: rect(85px, 550px, 140px, 0);
+            animation: glitch-anim 2.5s infinite linear alternate-reverse;
+        }
+        @keyframes glitch-anim {
+            0% { clip: rect(10px, 9999px, 86px, 0); }
+            20% { clip: rect(62px, 9999px, 14px, 0); }
+            40% { clip: rect(13px, 9999px, 50px, 0); }
+            60% { clip: rect(98px, 9999px, 42px, 0); }
+            80% { clip: rect(31px, 9999px, 73px, 0); }
+            100% { clip: rect(54px, 9999px, 27px, 0); }
+        }
+        @keyframes glitch-anim-2 {
+            0% { clip: rect(65px, 9999px, 100px, 0); }
+            20% { clip: rect(10px, 9999px, 52px, 0); }
+            40% { clip: rect(89px, 9999px, 20px, 0); }
+            60% { clip: rect(44px, 9999px, 86px, 0); }
+            80% { clip: rect(12px, 9999px, 9px, 0); }
+            100% { clip: rect(78px, 9999px, 63px, 0); }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="liquid-clock-container">
+        <div class="blob" id="blob-1"></div>
+        <div class="blob" id="blob-2"></div>
+        <div class="blob" id="blob-3"></div>
+        
+        <div class="clock-center"></div>
+        <div class="clock-hand minute-hand" id="minute-hand"></div>
+        <div class="clock-hand hour-hand" id="hour-hand"></div>
+    </div>
+
+    <div class="hud-corner hud-tl">
+        <div>A:\> THE_25TH_HOUR.EXE</div>
+        <div class="mt-1">STATUS: OK</div>
+    </div>
+    <div class="hud-corner hud-tr">
+        <div>MEM: <span id="hud-progress">00/30</span></div>
+        <div class="mt-1" id="hud-time">CLK: 08:00 AM</div>
+    </div>
+    <div class="hud-corner hud-bl">
+        <button class="win-btn" onclick="toggleTheme()" id="btn-theme">SYS_COLOR</button>
+        <button class="win-btn" onclick="toggleLang()" id="btn-lang">LANG: EN</button>
+    </div>
+    <div class="hud-corner hud-br">
+        <button id="btn-undo" class="win-btn" onclick="rewindQuestion()" disabled>CTRL+Z</button>
+    </div>
+
+    <div class="chaos-space" id="chaos-space"></div>
+
+    <div class="active-card-container" id="main-container">
+        
+        <div class="main-card card-enter" id="intro-card">
+            <div class="card-header">
+                <span>SYSTEM.INI</span>
+                <span>[X]</span>
+            </div>
+            <div class="card-body justify-center items-center text-center">
+                <div class="text-[5rem] leading-none mb-4">:(</div>
+                <h1 class="text-4xl md:text-5xl font-black mb-6 uppercase tracking-tighter text-shadow-md">第25小时：<br>逃离草台班子</h1>
+                <p class="text-xl mb-8 leading-relaxed font-ui bg-black text-white p-4 border-2 border-[var(--border-color)]">
+                    A fatal exception 0E has occurred at 0028:C0011E36 in VxD VMM(01) + 00010E36.<br><br>
+                    这不是一个干瘪的测试。<br>
+                    这是你 24 小时狗血人生的全景切片。<br>
+                    30 幕场景，精准扫描你的 MBTI 耗材形态。<br>
+                    Press START to continue_
+                </p>
+                <button class="win-btn px-8 py-4 text-2xl font-black" onclick="startQuiz()">
+                    > START_SIMULATION
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- The Scientific Shitpost Database ---
+        // (i18n dictionary remains exactly the same, just keeping the content)
+        const i18n = {
+            zh: {
+                introTitle: "第25小时：<br>逃离草台班子",
+                introDesc: "A fatal exception 0E has occurred...<br><br>这不是一个干瘪的测试。<br>这是你 24 小时狗血人生的全景切片。<br>30 幕场景，精准扫描你的 MBTI 耗材形态。<br>Press START to continue_",
+                startBtn: "> START_SIMULATION",
+                qBank: [
+                    { dim: 'recovery', text: "[08:00 AM] 刺耳的闹钟响了，而你今天有个绝对不能迟到的汇报。你的真实状态是：", options: [
+                        { label: "早就醒了。衣服昨晚搭好，咖啡机已预热，甚至连汇报时的微表情都排练过三遍。", val: 1 },
+                        { label: "被闹钟惊醒，在床上发呆 5 分钟思考人生的虚无，然后用 3 分钟极限洗漱冲出门。", val: -1 },
+                        { label: "按掉闹钟，换个姿势继续睡。只要我没醒，今天就不算开始。", val: 0 }
+                    ]},
+                    { dim: 'vision', text: "[08:30 AM] 挤在散发着韭菜包子味的早高峰地铁里，你盯着前面大叔的秃顶，脑子里在想：", options: [
+                        { label: "计算到站时间，默背等下的汇报大纲，思考中午点哪家的轻食。", val: 1 },
+                        { label: "如果这辆地铁脱轨掉进异世界，我凭借现代知识能不能当上大祭司？", val: -1 },
+                        { label: "太困了，灵魂已经出窍，双眼失去焦距。", val: 0 }
+                    ]},
+                    { dim: 'status', text: "[08:45 AM] 刚出地铁站，远远看到平时不太熟的同事走在前面，他似乎也看到了你：", options: [
+                        { label: "大步跑上去拍他肩膀：“哎！好巧，吃早饭没？”顺便白嫖他一点部门八卦。", val: 1 },
+                        { label: "倒吸一口凉气，立刻放慢脚步、低头掏出手机假装在回极其重要的消息。", val: -1 },
+                        { label: "面无表情地走过去，如果对视了就点个头，没对视就当没看见。", val: 0 }
+                    ]},
+                    { dim: 'mental', text: "[09:30 AM] 刚坐下，旁边工位的实习生突然崩溃大哭：“我昨天跑的数据全没了！”你第一反应：", options: [
+                        { label: "立刻凑过去看屏幕：“你是不是没有 commit？你用的是哪个分支？查日志没？”", val: 1 },
+                        { label: "心里一紧，赶紧递纸巾：“天呐太惨了吧！这破电脑就是针对你，别急别急。”", val: -1 },
+                        { label: "默默戴上降噪耳机，将音量调到最大。", val: 0 }
+                    ]},
+                    { dim: 'recovery', text: "[09:45 AM] 面对今天堆积如山的工作，你打开电脑后的第一个动作是：", options: [
+                        { label: "打开 Notion/Excel，列出优先级矩阵，给每一项标上预计耗时，然后开始执行。", val: 1 },
+                        { label: "随便点开一个文档发呆，然后鬼使神差地打开了 B 站，心想“找找手感”。", val: -1 },
+                        { label: "先去接杯水，去个洗手间，再冲杯咖啡，假装很忙。", val: 0 }
+                    ]},
+                    { dim: 'vision', text: "[10:00 AM] 晨会上，老板画了一张史诗级大饼：“这个项目做完，我们就能颠覆整个行业的底层逻辑！”你在下面想：", options: [
+                        { label: "“别扯这些虚的，直接说这月 KPI 怎么定，能发多少奖金。”", val: 1 },
+                        { label: "顺着老板的思路，脑补了公司上市敲钟，自己财富自由后在海岛上喂海鸥的画面。", val: -1 },
+                        { label: "偷偷在桌子底下回微信群里的搞笑表情包。", val: 0 }
+                    ]},
+                    { dim: 'status', text: "[10:30 AM] 晨会快结束了，老板环视一圈问：“大家对这个新方案还有什么问题吗？”", options: [
+                        { label: "毫不犹豫地举手，提出三个犀利的风险点，享受全场注视的目光。", val: 1 },
+                        { label: "疯狂低头看笔记本，在心里默念“别叫我别叫我”，只想赶紧散会回工位。", val: -1 },
+                        { label: "跟着大部队一起摇头，就算有问题也私下再问。", val: 0 }
+                    ]},
+                    { dim: 'mental', text: "[11:15 AM] 会后，大家在群里疯狂吐槽公司新出台的“离开工位超15分钟需报备”制度。你觉得这制度虽然奇葩但确实能防摸鱼，你会：", options: [
+                        { label: "直言不讳：“其实从管理学角度看，这能剔除掉团队里的冗余成本。”", val: 1 },
+                        { label: "顺着大家一起骂：“就是！简直反人类，我们是牛马还是犯人啊！”", val: -1 },
+                        { label: "一言不发，但已经写好了一个定时自动敲击键盘的脚本。", val: 0 }
+                    ]},
+                    { dim: 'vision', text: "[11:45 AM] 整理资料时，你需要阅读一份长达 50 页、极其枯燥的官方说明文档：", options: [
+                        { label: "熟练地使用 Ctrl+F 搜索关键词，只看需要的那两行，立刻关掉。", val: 1 },
+                        { label: "看着看着思路飘了，开始研究这个文档的排版设计得有多反人类。", val: -1 },
+                        { label: "直接扔给 AI：“给我总结出三条核心点，字数不超过100字。”", val: 0 }
+                    ]},
+                    { dim: 'recovery', text: "[12:00 PM] 就在你准备去干饭时，老板突然塞过来一个“只需 5 分钟就能搞定”的小需求：", options: [
+                        { label: "极度烦躁，最恨计划被打乱，强硬表示“下午再弄，先吃饭”。", val: 1 },
+                        { label: "无缝切换，反正是打工，随便点两下糊弄过去，大不了大家一起拖。", val: -1 },
+                        { label: "假装没看到消息，火速拔腿溜出办公室。", val: 0 }
+                    ]},
+                    { dim: 'status', text: "[12:30 PM] 去茶水间微波炉热饭，发现里面有几个同事在热烈八卦某个高管的惊天大瓜，你会：", options: [
+                        { label: "眼睛一亮，端着饭盒就扎进去：“展开说说！那个女的到底是谁？”", val: 1 },
+                        { label: "默默转身，决定等会儿人散了再来热饭，这种社交场合太耗电了。", val: -1 },
+                        { label: "进去热饭，面无表情地听两耳朵，热完就走，不留功与名。", val: 0 }
+                    ]},
+                    { dim: 'mental', text: "[13:00 PM] 吃饭时刷手机，看到一条热搜：“绝症小狗被流浪汉收养后奇迹生还”的短视频：", options: [
+                        { label: "一眼看穿：“这剪辑痕迹太重了，那个流浪汉衣服那么干净，纯纯 MCN 机构骗流量。”", val: 1 },
+                        { label: "不知不觉眼眶就湿了，不仅点了赞，还在评论区写下大段共情的感慨。", val: -1 },
+                        { label: "毫无波澜，直接滑过看下一个美女/帅哥跳舞视频。", val: 0 }
+                    ]},
+                    { dim: 'vision', text: "[13:30 PM] 你的外卖包装袋上印着一个极其复杂的迷宫游戏，你会：", options: [
+                        { label: "扫一眼，觉得这印得很廉价，直接揉成一团扔进垃圾桶。", val: 1 },
+                        { label: "突然来了兴致，拿着筷子在上面比划，思考如果把迷宫折叠成三维空间该怎么走。", val: -1 },
+                        { label: "拿来垫骨头刚好，不弄脏桌子。", val: 0 }
+                    ]},
+                    { dim: 'recovery', text: "[13:45 PM] 午休时间只剩 45 分钟了，你的安排是：", options: [
+                        { label: "15分钟散步，30分钟定闹钟死睡，严格执行，戴上眼罩谁也别叫我。", val: 1 },
+                        { label: "边看剧边消食，一不小心看入迷了，连觉都没睡成，下午只能靠咖啡续命。", val: -1 },
+                        { label: "趴在桌子上，能不能睡着全看造化。", val: 0 }
+                    ]},
+                    { dim: 'status', text: "[14:30 PM] 下午刚醒，工作环境异常安静，大家都在埋头苦干，你会：", options: [
+                        { label: "觉得这种死气沉沉的氛围让人窒息，主动找旁边的人搭话或者讲个冷笑话。", val: 1 },
+                        { label: "感觉如鱼得水，这才是最高效的输出环境，祈祷千万别有人开口说话。", val: -1 },
+                        { label: "无所谓，戴上耳机放点白噪音，我只在乎我的下班时间。", val: 0 }
+                    ]},
+                    { dim: 'mental', text: "[15:00 PM] 警报狂响！核心系统崩溃了！导致崩溃的同事跑来跟你疯狂道歉，快急哭了，你会：", options: [
+                        { label: "冷酷打断：“道歉没用，眼泪不能重启服务器，赶紧把报错日志拉出来看哪里断了！”", val: 1 },
+                        { label: "虽然很急，但还是先安慰他：“没事没事，谁都会犯错，先深呼吸，我们一起想办法。”", val: -1 },
+                        { label: "叹了口气，在心里默默问候了他全家，然后认命地开始修 BUG。", val: 0 }
+                    ]},
+                    { dim: 'vision', text: "[15:30 PM] 面对这个前所未有的烂摊子，你的解决思路是：", options: [
+                        { label: "立刻翻找历史参考文档、查类似案例，稳扎稳打一步步回滚代码/方案。", val: 1 },
+                        { label: "觉得这是个好机会，构思一个极其大胆、能一劳永逸的底层重构方案。", val: -1 },
+                        { label: "去 Github/StackOverflow 上到处 Copy-Paste，只要能跑通就行。", val: 0 }
+                    ]},
+                    { dim: 'recovery', text: "[16:30 PM] 事情的走向完全偏离了你的预期，越修BUG越多，像个套娃，你会：", options: [
+                        { label: "感到极度挫败和失控，血压飙升，拼命想把它拉回最初的完美设想中。", val: 1 },
+                        { label: "觉得有点意思，反而兴奋起来了，看看这辆脱轨的列车最终能开出什么奇葩结果。", val: -1 },
+                        { label: "直接放弃思考，大脑宕机，进入纯体力劳动模式。", val: 0 }
+                    ]},
+                    { dim: 'status', text: "[17:30 PM] 崩溃危机终于解除！你现在的状态是：", options: [
+                        { label: "肾上腺素还在飙升，拉着旁边的同事眉飞色舞地复盘自己刚才的操作有多神。", val: 1 },
+                        { label: "感觉被抽干了灵魂，瘫在椅子上一句话都不想说，周围的空气都觉得吵。", val: -1 },
+                        { label: "拿起杯子，去上了个漫长的带薪厕所作为奖励。", val: 0 }
+                    ]},
+                    { dim: 'mental', text: "[18:30 PM] 你发现有个同事还在死磕刚才危机中遗留的一个毫无意义的排版细节，你会：", options: [
+                        { label: "走过去指出：“这个细节客户根本看不出来，别浪费时间做无用功了，快收尾。”", val: 1 },
+                        { label: "觉得他虽然死脑筋但也挺辛苦的，走之前默默给他桌上留了颗糖。", val: -1 },
+                        { label: "关机，走人，别人加不加班关我屁事。", val: 0 }
+                    ]},
+                    { dim: 'vision', text: "[19:00 PM] 走在下班的路上，看着城市里的霓虹灯和车流，你突然觉得：", options: [
+                        { label: "“终于下班了，晚上去吃顿好的犒劳自己，明天还得继续搬砖。”", val: 1 },
+                        { label: "“这座城市就像一个巨大的培养皿，而我们只是在其中盲目繁殖的菌落。”", val: -1 },
+                        { label: "满脑子都是刚才那个傻逼 BUG 到底是怎么产生的。", val: 0 }
+                    ]},
+                    { dim: 'recovery', text: "[19:30 PM] 原本计划晚上回家看书充电，结果狐朋狗友突然打电话叫你去喝酒：", options: [
+                        { label: "果断拒绝，打乱既定计划会让我有强烈的罪恶感和失控感。", val: 1 },
+                        { label: "狂喜，立刻调转车头，看书什么的明天再说，今朝有酒今朝醉！", val: -1 },
+                        { label: "问清楚是谁买单，如果白嫖就去，要 A 钱就不去。", val: 0 }
+                    ]},
+                    { dim: 'status', text: "[20:30 PM] 在酒局上，大家聊得正嗨，突然出现了长达一分钟的尴尬冷场，你会：", options: [
+                        { label: "感到极度不适，立刻抛出一个新话题或者讲个地狱笑话来热场。", val: 1 },
+                        { label: "觉得松了口气，终于可以安静地吃口菜，不用一直维持社交假面了。", val: -1 },
+                        { label: "掏出手机开始刷短视频，假装很忙，冷场与我无关。", val: 0 }
+                    ]},
+                    { dim: 'mental', text: "[22:00 PM] 睡前刷朋友圈，看到一个平时很爱抢功劳的绿茶同事发了条emo的深夜感悟，你会：", options: [
+                        { label: "在心里冷笑：“又在立脆弱人设了，这点套路也想骗同情？恶心。”", val: 1 },
+                        { label: "虽然讨厌他，但那一刻突然有点同情：“可能他也有不为人知的压力吧。”", val: -1 },
+                        { label: "快速滑过，并暗暗祈祷他明天最好生病别来上班。", val: 0 }
+                    ]},
+                    { dim: 'vision', text: "[23:00 PM] 如果神明允许你选择一种超能力来应对明天狗屎一样的工作，你会选：", options: [
+                        { label: "“过目不忘/绝对专注”，能像精密机器一样极速处理完所有烂摊子，绝不出错。", val: 1 },
+                        { label: "“思维具象化”，只要脑子里想出来的天马行空的概念，就能自动变成现实。", val: -1 },
+                        { label: "“隐身”，这样老板和甲方就永远找不到我了。", val: 0 }
+                    ]},
+                    { dim: 'recovery', text: "[23:30 PM] 洗完澡躺在床上，你突然想起今天还有个周报没写：", options: [
+                        { label: "痛苦地爬起来打开电脑，不写完今晚绝对睡不踏实，强迫症发作。", val: 1 },
+                        { label: "翻个身把被子盖好：“明早提前半小时去公司瞎编也是一样的，睡觉最大。”", val: -1 },
+                        { label: "假装忘了，只要我不记起，它就不存在，被骂也是明天的事。", val: 0 }
+                    ]},
+                    { dim: 'status', text: "[00:30 AM] 睡不着，你在黑夜里感到一阵莫名的孤独，打开微信列表：", options: [
+                        { label: "直接在几个群里同时发离谱表情包，看哪个夜猫子还没睡能陪我扯淡。", val: 1 },
+                        { label: "翻了三遍列表，觉得太晚了打扰别人不好，默默放下手机，享受这难得的静谧。", val: -1 },
+                        { label: "算了，还是打开 B 站看印度老哥洗地毯的解压视频吧。", val: 0 }
+                    ]},
+                    { dim: 'mental', text: "[01:30 AM] 凌晨一点半，你在网上跟一个杠精吵起来了，你回击的终极策略是：", options: [
+                        { label: "甩出知网论文链接、数据对比图、严密的逻辑推演，三百六十度碾压他的智商。", val: 1 },
+                        { label: "用最恶毒但极具文学色彩的语言，直击他脆弱的自尊心和原生家庭，让他破防。", val: -1 },
+                        { label: "吵了两句觉得浪费生命，直接拉黑，并在心里骂了句傻逼。", val: 0 }
+                    ]},
+                    { dim: 'vision', text: "[02:00 AM] 吵完架觉得很空虚。如果此时窗外突然飞来一架飞碟要把你接走，你看着逐渐缩小的地球想：", options: [
+                        { label: "脑子里闪过的是家里还没还完的房贷、刚买的 PS5 和没吃完的半个西瓜，有点肉痛。", val: 1 },
+                        { label: "从宇宙大爆炸思考到人类意识的虚无，觉得这是一种奇异的、宿命般的浪漫解脱。", val: -1 },
+                        { label: "终于不用打卡上班了！这破地球我是一秒也待不下去了！", val: 0 }
+                    ]},
+                    { dim: 'recovery', text: "[02:30 AM] 外星人对你说：“在新的高维宇宙，你可以选择你想要的存在方式。”你回答：", options: [
+                        { label: "“给我一个有明确规则、有秩序、有清晰目标的宇宙，我受够了地球的混乱。”", val: 1 },
+                        { label: "“别给我定任何规矩！让我像一阵风一样随遇而安，尽情在星际间发疯吧！”", val: -1 },
+                        { label: "“先给我安排一个没有闹钟的睡眠舱，让我睡个一万年再说。”", val: 0 }
+                    ]}
+                ],
+                types: {
+                    'ENTP': { title: '赛博乐子人 (TROLL)', tags: ['高智商杠精', '迷茫游魂', '枯井无波', '物理平躺'], desc: '【Ne-Ti 主导】你活着就是为了给这个无聊的世界找BUG。极度聪明，极度欠揍。你能在三秒内看穿老板画的大饼，然后用最刁钻的角度把同事气死。你最喜欢在会议上提出一个颠覆性的方案，等大家惊为天人时，你却懒得去执行。对你来说，世界是一个巨大的游乐场，而你是那个一直在按 F5 刷新看笑话的人。' },
+                    'INTP': { title: '量子态散仙 (QUANTUM)', tags: ['拔线思考者', '迷茫游魂', '枯井无波', '物理平躺'], desc: '【Ti-Ne 主导】你是一个在脑子里建构了戴森球，现实中却连外卖盒子都懒得扔的神仙。你的大脑就像一台永远在满载运转的超算，但输出端口被拔了。你对人类的繁文缛节感到深深的疲惫，当你看着别人为了晋升争得头破血流时，你只想回到你的精神防空洞里，思考宇宙的终极真理。只要不上班，你就是神。' },
+                    'ENTJ': { title: '无情推土机 (MACHINE)', tags: ['赛博资本家', '迷茫游魂', '枯井无波', '强迫症候'], desc: '【Te-Ni 主导】你天生就是来统治这个草台班子的。你没有感情，只有 KPI 和时间轴。你试图用绝对的理智和铁血的纪律来对抗内心的虚无感。当别人在深夜 emo 时，你在深夜复盘今天的执行效率。谁要是敢在你的项目里跟你谈“情绪价值”，你就会毫不犹豫地把他优化掉。你是这台破烂机器上最硬的齿轮。' },
+                    'INTJ': { title: '灭世大黑工 (ARCHITECT)', tags: ['傲娇执棋者', '迷茫游魂', '枯井无波', '强迫症候'], desc: '【Ni-Te 主导】这个世界，构石一坨。你像个躲在阴暗角落里策划毁灭世界的疯狂科学家。你不爱理人，极度偏执，心里对这帮凡人有着绝对的鄙视。但讽刺的是，每次团队搞出烂摊子，都是你一边骂骂咧咧，一边用神一般的代码和方案力挽狂澜。你骂世界是坨屎，但你依然在试图给这坨屎建立完美的数学模型。' },
+                    'ENFP': { title: '躁狂赛博酒鬼 (MANIC)', tags: ['漏电发电机', '迷茫游魂', '随时破防', '物理平躺'], desc: '【Ne-Fi 主导】你是一个行走的混沌发生器，每天在“我要改变世界”和“我不想活了”之间反复横跳。你灵感如泉涌，情绪如海啸，但落地执行的能力几乎为零。你试图用酒精、派对和各种新鲜事物来填补灵魂的黑洞。别人以为你是社牛，只有你自己知道，你在人群中笑得最大声的时候，内心的电量其实已经跌破了 1%。' },
+                    'INFP': { title: '漏水海绵宝宝 (SPONGE)', tags: ['间歇抑郁蝴蝶', '迷茫游魂', '随时破防', '物理平躺'], desc: '【Fi-Ne 主导】你活得极其割裂。你向往诗和远方，却被资本主义的工位死死焊住。你是一个资深的悲观浪漫主义者，对周围的情绪极度敏感，别人的一句重话能让你在脑子里演完一部八十集的悲剧。你靠着最后时刻的焦虑和深夜的眼泪来完成工作。你的灵魂很贵，但在这个世界，只能贱卖。' },
+                    'ENFJ': { title: '传销大护法 (CULT)', tags: ['爹味PUA大师', '迷茫游魂', '随时破防', '强迫症候'], desc: '【Fe-Ni 主导】你是一个极度操心的大管家，拥有恐怖的共情能力和洗脑天赋。你总是试图用充满情感的宏大叙事来拯救你周围的牛马。你切换人格面具比切换输入法还快，八面玲珑得让人害怕。但当夜深人静，面具摘下时，你也会陷入深深的自我怀疑：我治愈了所有人，但我自己的药在哪里？' },
+                    'INFJ': { title: '悲剧先知 (MARTYR)', tags: ['精神献祭者', '迷茫游魂', '随时破防', '强迫症候'], desc: '【Ni-Fe 主导】你仿佛拥有第三只眼，能看透所有人的虚伪和这草台班子的宿命，但你却选择了沉默。你内心里住着一个拯救世界的圣母，现实中却是一个重度社恐的自闭患者。你太容易共情，以至于经常被别人的负能量反噬。你就像一个在垃圾场里仰望星空的先知，清醒地看着自己沉沦。' },
+                    'ESTJ': { title: '表格暴君 (DICTATOR)', tags: ['秩序狂魔', '赛博金刚', '枯井无波', '强迫症候'], desc: '【Te-Si 主导】你是宇宙熵增定律的天然反抗者！你是一个行走的人形自走任务管理器。普通人眼中的“混乱”，在你这里绝对零容忍。你会在人生列车即将脱轨的前一秒，用一个“Ctrl+S”硬核存档，再用一套无法拒绝的规矩把大家强行拽回正轨。你不相信眼泪，你只相信打卡记录和绩效考核。' },
+                    'ISTJ': { title: '锈死老齿轮 (GEAR)', tags: ['守序工具人', '赛博金刚', '枯井无波', '强迫症候'], desc: '【Si-Te 主导】你是老板最喜欢的完美螺丝钉。你极度守规矩，不爱社交，没有情绪，像一台按设定程序运行的精密仪器。你坚信只要按部就班地努力，生活就不会崩塌。虽然你偶尔也会对一成不变的日常感到麻木，但只要 DDL 一到，你依然会准时交付。你永远准时，永远无趣，永远可靠。' },
+                    'ESFJ': { title: '职场吸血亲妈 (PARENT)', tags: ['居委会大帝', '赛博金刚', '随时破防', '强迫症候'], desc: '【Fe-Si 主导】你极度在意世俗的规矩和周围人的眼光。你试图把团队里的每个人都安排得明明白白，像个老妈子一样嘘寒问暖。但你的好意往往带着强烈的控制欲，如果有人不按你的剧本走，或者不领你的情，你就会陷入极大的委屈和道德绑架中。你用人情世故编织了一张网，却把自己也困在了里面。' },
+                    'ISFJ': { title: '顶级背锅侠 (DOORMAT)', tags: ['讨好型牛马', '赛博金刚', '随时破防', '强迫症候'], desc: '【Si-Fe 主导】或许...我可以叫你妈妈吗？你的底色是温柔和顺从，擅长感知情绪，具有超强忍耐力。你活得太累了，总是默默地承担下所有的脏活累活，生怕得罪任何人。你像一个没有脾气的海绵，吸干了周围的怨气。你极度渴望被认可，一旦没得到，就会陷入深深的内耗。放过自己吧，学会说“滚”。' },
+                    'ESTP': { title: '偷猴投机者 (MONKEY)', tags: ['丛林野狗', '赛博金刚', '枯井无波', '物理平躺'], desc: '【Se-Ti 主导】你极度现实且极其油滑。你深谙这个草台班子的运行法则，能像一条泥鳅一样在各种混乱和危机中精准地找到最舒服的摸鱼姿势。你不谈未来，不讲情怀，只看眼前的利益和刺激。规则对你来说就是用来找漏洞的。你从不内耗，因为你的座右铭是：只要我没道德，道德就绑架不了我。' },
+                    'ISTP': { title: '拔线死神 (MECHANIC)', tags: ['冷血工匠', '赛博金刚', '枯井无波', '物理平躺'], desc: '【Ti-Se 主导】我，还活着吗？你已经看透了那些无意义的哲学思考和社交表演，对一切失去了兴趣。你看世界的眼神，就像一位顶级玩家通关了删档重开了999次之后，终于发现：这游戏压根就没意思。你极度冷静，极度自我，只用最少的力气解决最核心的问题，然后光速消失。你的存在，就是对这个喧嚣世界最沉默的抗议。' },
+                    'ESFP': { title: '坟头蹦迪小丑 (CLOWN)', tags: ['绝望气氛组', '赛博金刚', '随时破防', '物理平躺'], desc: '【Se-Fi 主导】原来我们都是小丑。你把笑话穿在身上，像个行尸走肉。你是社交场合的绝对核心，只要有你在，场子永远不会冷。你用高分贝的笑声和永不停歇的派对来掩盖内心的恐慌。你很容易被感动，也很容易把正事忘得一干二净。你就像一只在末日火山口跳踢踏舞的猴子，用狂欢来抵抗虚无。' },
+                    'ISFP': { title: '装死水豚 (CAPYBARA)', tags: ['盆栽成精', '赛博金刚', '随时破防', '物理平躺'], desc: '【Fi-Se 主导】你与世无争，也毫无斗志。你只关心眼前的这点小确幸，比如今天中午的黄焖鸡好不好吃。遇到困难的第一反应，就是像水豚一样闭上眼睛假装自己是一块石头。你不争不抢，因为你觉得这个时代已经够卷了，不如安静地做个废柴。你是被这辆高速行驶的列车碾压得最平、也最安详的一批人。' }
+                }
+            },
+            en: {
+                introTitle: "THE 25TH HOUR:<br>SYSTEM_ERROR",
+                introDesc: "A fatal exception 0E has occurred...<br><br>This is not a dry personality test.<br>This is a full panorama of your 24-hour absurd life.<br>30 scenes to accurately scan your MBTI corporate slave archetype.<br>Press START to continue_",
+                startBtn: "> START_SIMULATION",
+                qBank: [
+                    { dim: 'recovery', text: "[08:00 AM] The alarm shrieks. You have an absolute must-attend presentation today. Your true state is:", options: [
+                        { label: "Already awake. Clothes laid out last night, coffee machine pre-heated, even rehearsed micro-expressions 3 times.", val: 1 },
+                        { label: "Startled awake, stare at the ceiling for 5 mins contemplating the void, then extreme 3-min wash & sprint.", val: -1 },
+                        { label: "Hit snooze, change position. As long as I'm not fully awake, today hasn't started.", val: 0 }
+                    ]},
+                    { dim: 'vision', text: "[08:30 AM] Squeezed in the subway smelling like leek buns, staring at a bald head in front of you, you're thinking:", options: [
+                        { label: "Calculating ETA, mentally reciting the presentation outline, deciding on a light lunch.", val: 1 },
+                        { label: "If this subway derails into another world, could I become the high priest with modern knowledge?", val: -1 },
+                        { label: "Too tired. Soul has left the body, eyes completely unfocused.", val: 0 }
+                    ]},
+                    { dim: 'status', text: "[08:45 AM] Exiting the station, you spot an unfamiliar colleague walking ahead. They seem to have seen you:", options: [
+                        { label: "Run up and pat their shoulder: 'Hey! What a coincidence, had breakfast?' Try to farm some gossip.", val: 1 },
+                        { label: "Inhale sharply, slow down, look down at your phone pretending to reply to a crucial message.", val: -1 },
+                        { label: "Walk normally. Nod if eye contact is made, pretend nothing happened if not.", val: 0 }
+                    ]},
+                    { dim: 'mental', text: "[09:30 AM] Just sat down. The intern next to you bursts into tears: 'My data from yesterday is gone!' Your first reaction:", options: [
+                        { label: "Lean in immediately: 'Did you commit? Which branch? Checked the logs?'", val: 1 },
+                        { label: "Heart sinks, grab tissues: 'Omg that's awful! This computer hates you, don't panic.'", val: -1 },
+                        { label: "Silently put on noise-canceling headphones, crank volume to max.", val: 0 }
+                    ]},
+                    { dim: 'recovery', text: "[09:45 AM] Facing a mountain of work today, the first thing you do after opening your laptop is:", options: [
+                        { label: "Open Notion/Excel, list a priority matrix with estimated times, and execute.", val: 1 },
+                        { label: "Open a random doc, stare blankly, then inexplicably open YouTube to 'find the groove'.", val: -1 },
+                        { label: "Get water, go to the bathroom, make coffee. Pretend to be very busy.", val: 0 }
+                    ]},
+                    { dim: 'vision', text: "[10:00 AM] Morning meeting. The boss paints an epic picture: 'Once this is done, we disrupt the industry logic!' You think:", options: [
+                        { label: "'Cut the crap, just tell me the KPI and how much bonus I'm getting.'", val: 1 },
+                        { label: "Follow the vision, imagining ringing the IPO bell and feeding seagulls on a private island.", val: -1 },
+                        { label: "Secretly replying with meme stickers in the group chat under the table.", val: 0 }
+                    ]},
+                    { dim: 'status', text: "[10:30 AM] Meeting is ending. Boss asks: 'Any questions on this new plan?'", options: [
+                        { label: "Raise hand without hesitation, point out 3 sharp risks, enjoying the spotlight.", val: 1 },
+                        { label: "Stare intensely at notebook chanting 'don't pick me', just wanting to escape to the desk.", val: -1 },
+                        { label: "Shake head along with the crowd. Ask privately later if needed.", val: 0 }
+                    ]},
+                    { dim: 'mental', text: "[11:15 AM] Colleagues furiously complain about a draconian new 'report if away for 15 mins' rule. You think it's weird but stops slacking. You:", options: [
+                        { label: "Speak bluntly: 'Actually, from a management perspective, it cuts out redundant team costs.'", val: 1 },
+                        { label: "Join the rant: 'Exactly! Anti-human! Are we slaves or prisoners?!'", val: -1 },
+                        { label: "Say nothing, but already writing an auto-keyboard-clicker script.", val: 0 }
+                    ]},
+                    { dim: 'vision', text: "[11:45 AM] Sorting files, you need to read a 50-page, incredibly dry official spec document:", options: [
+                        { label: "Skillfully Ctrl+F for keywords, read only the 2 lines needed, close immediately.", val: 1 },
+                        { label: "Mind wanders while reading, start analyzing how anti-human the typography design is.", val: -1 },
+                        { label: "Throw it to AI: 'Summarize 3 core points in under 100 words.'", val: 0 }
+                    ]},
+                    { dim: 'recovery', text: "[12:00 PM] Just as you're leaving for lunch, boss drops a 'quick 5-min' minor request:", options: [
+                        { label: "Extremely annoyed. Hate disrupted plans. Firmly state 'I'll do it afternoon, eating first'.", val: 1 },
+                        { label: "Seamless switch. It's just a job, click around to fake it, drag it out with everyone else.", val: -1 },
+                        { label: "Pretend you didn't see the message, sprint out of the office.", val: 0 }
+                    ]},
+                    { dim: 'status', text: "[12:30 PM] Heating lunch in the pantry, 5 colleagues are hotly gossiping about an exec's massive scandal. You:", options: [
+                        { label: "Eyes light up, dive in with lunchbox: 'Tell me more! Who is the girl?'", val: 1 },
+                        { label: "Turn around silently. Decide to come back later. This social setting drains too much battery.", val: -1 },
+                        { label: "Go in, heat food, listen with a blank face, leave without a trace.", val: 0 }
+                    ]},
+                    { dim: 'mental', text: "[13:00 PM] Scrolling during lunch, see a trending video: 'Terminal stray dog saved by homeless man miracles survives':", options: [
+                        { label: "See right through it: 'Heavy editing, homeless guy's clothes are too clean. Pure MCN clickbait.'", val: 1 },
+                        { label: "Tear up unknowingly, like it, and write a long empathetic paragraph in the comments.", val: -1 },
+                        { label: "Zero reaction, swipe past to the next dancing video.", val: 0 }
+                    ]},
+                    { dim: 'vision', text: "[13:30 PM] Your takeout bag has a complex maze game printed on it. You:", options: [
+                        { label: "Glance at it, think it's cheap kid stuff, crumple and trash it.", val: 1 },
+                        { label: "Get intrigued, trace it with chopsticks, wondering how to solve it if folded into 3D space.", val: -1 },
+                        { label: "Use it as a placemat for chicken bones.", val: 0 }
+                    ]},
+                    { dim: 'recovery', text: "[13:45 PM] 45 mins of lunch break left. Your plan:", options: [
+                        { label: "15 min walk, 30 min alarm dead-sleep. Strict execution. Eye mask on, nobody wake me.", val: 1 },
+                        { label: "Watch a show while digesting, get too absorbed, skip sleep, rely on coffee later.", val: -1 },
+                        { label: "Rest head on desk. Falling asleep is up to fate.", val: 0 }
+                    ]},
+                    { dim: 'status', text: "[14:30 PM] Waking up, the office is dead silent, everyone buried in work. You:", options: [
+                        { label: "Find the dead vibe suffocating, proactively talk to the person next to you or tell a bad joke.", val: 1 },
+                        { label: "Feel like a fish in water. Peak efficiency environment. Pray nobody opens their mouth.", val: -1 },
+                        { label: "Don't care. Put on headphones with white noise. I only care about clocking out.", val: 0 }
+                    ]},
+                    { dim: 'mental', text: "[15:00 PM] Alarms blaring! Core system crashed! The responsible colleague runs over crying and apologizing. You:", options: [
+                        { label: "Coldly interrupt: 'Sorry is useless, tears don't reboot servers. Pull the logs, find the break!'", val: 1 },
+                        { label: "Urgent, but comfort first: 'It's okay, everyone makes mistakes. Deep breath, we'll fix it.'", val: -1 },
+                        { label: "Sigh, curse their entire family in your head, resign to fixing the bug.", val: 0 }
+                    ]},
+                    { dim: 'vision', text: "[15:30 PM] Facing this unprecedented mess, your approach is:", options: [
+                        { label: "Immediately dig through history docs, check similar cases, steadily rollback code/plan.", val: 1 },
+                        { label: "Think it's a great opportunity. Conceive a radical, once-and-for-all base refactor plan.", val: -1 },
+                        { label: "Copy-Paste everywhere from Github/StackOverflow. If it runs, it runs.", val: 0 }
+                    ]},
+                    { dim: 'recovery', text: "[16:30 PM] Things derail completely from your expectation. Fixing bugs creates more bugs like matryoshka dolls. You:", options: [
+                        { label: "Feel extreme frustration and loss of control. Blood pressure spikes, fight to pull it back to perfect vision.", val: 1 },
+                        { label: "Find it interesting. Actually get excited to see what bizarre result this derailed train produces.", val: -1 },
+                        { label: "Give up thinking. Brain shuts down, enter pure manual labor mode.", val: 0 }
+                    ]},
+                    { dim: 'status', text: "[17:30 PM] Crisis finally resolved! Your current state is:", options: [
+                        { label: "Adrenaline still pumping, grab a colleague to passionately recount your god-tier plays.", val: 1 },
+                        { label: "Soul drained. Paralyzed in chair, don't want to speak, even the air feels too loud.", val: -1 },
+                        { label: "Grab mug, go for a very long paid bathroom break as a reward.", val: 0 }
+                    ]},
+                    { dim: 'mental', text: "[18:30 PM] A colleague is still agonizing over a meaningless layout detail left from the crisis. You:", options: [
+                        { label: "Walk over: 'Client won't notice this. Stop wasting time on useless work, wrap it up.'", val: 1 },
+                        { label: "Think they are stubborn but hardworking. Quietly leave a candy on their desk before leaving.", val: -1 },
+                        { label: "Shut down, leave. Other people's overtime is not my business.", val: 0 }
+                    ]},
+                    { dim: 'vision', text: "[19:00 PM] Walking home, looking at the city neon and traffic, you suddenly feel:", options: [
+                        { label: "'Finally off work. Good meal to reward myself, gotta keep brick-moving tomorrow.'", val: 1 },
+                        { label: "'This city is a giant petri dish, and we are just blindly multiplying colonies within it.'", val: -1 },
+                        { label: "Mind is entirely consumed by how the fuck that bug happened earlier.", val: 0 }
+                    ]},
+                    { dim: 'recovery', text: "[19:30 PM] Planned to read/study tonight. Shady friends suddenly call you out for drinks:", options: [
+                        { label: "Firm reject. Disrupting the set plan gives me intense guilt and a sense of losing control.", val: 1 },
+                        { label: "Ecstatic! U-turn immediately. Reading is for tomorrow, get drunk while we can!", val: -1 },
+                        { label: "Ask who's paying. If free, I go. If splitting the bill, I pass.", val: 0 }
+                    ]},
+                    { dim: 'status', text: "[20:30 PM] At the drinks, everyone's high, then a 1-minute awkward silence hits. You:", options: [
+                        { label: "Feel extreme discomfort. Immediately throw out a new topic or a dark joke to warm it up.", val: 1 },
+                        { label: "Feel relieved. Finally can eat in peace without maintaining the social mask.", val: -1 },
+                        { label: "Pull out phone, scroll shorts, pretend to be busy. Silence has nothing to do with me.", val: 0 }
+                    ]},
+                    { dim: 'mental', text: "[22:00 PM] Pre-sleep scrolling. See an emo late-night post from a credit-stealing 'green tea' colleague. You:", options: [
+                        { label: "Sneer internally: 'Building the fragile persona again? Cheap tricks for sympathy. Disgusting.'", val: 1 },
+                        { label: "Dislike them, but suddenly feel a bit of pity: 'Maybe they have unknown pressures too.'", val: -1 },
+                        { label: "Swipe fast, secretly praying they get sick tomorrow and don't show up.", val: 0 }
+                    ]},
+                    { dim: 'vision', text: "[23:00 PM] If gods granted you a superpower to deal with tomorrow's shit job, you'd pick:", options: [
+                        { label: "'Photographic memory / Absolute focus'. Process all messes rapidly like a flawless machine.", val: 1 },
+                        { label: "'Thought materialization'. Any wild concept I think of automatically becomes reality.", val: -1 },
+                        { label: "'Invisibility'. So the boss and clients can never find me.", val: 0 }
+                    ]},
+                    { dim: 'recovery', text: "[23:30 PM] Showered, in bed. Suddenly remember a weekly report you didn't write:", options: [
+                        { label: "Painfully get up and open laptop. Won't sleep soundly unless it's done. OCD flares up.", val: 1 },
+                        { label: "Roll over, tuck in blanket: 'I'll just BS it 30 mins early tomorrow. Sleep is king.'", val: -1 },
+                        { label: "Pretend I forgot. If I don't remember, it doesn't exist. Getting yelled at is tomorrow's problem.", val: 0 }
+                    ]},
+                    { dim: 'status', text: "[00:30 AM] Can't sleep. Feel an inexplicable loneliness in the dark. Open WeChat:", options: [
+                        { label: "Spam absurd memes in several groups to see which night owl is awake to BS with me.", val: 1 },
+                        { label: "Scroll list 3 times, feel it's too late to bother people, put phone away, enjoy the rare quiet.", val: -1 },
+                        { label: "Whatever. Open YouTube to watch satisfying carpet cleaning videos.", val: 0 }
+                    ]},
+                    { dim: 'mental', text: "[01:30 AM] 1:30 AM, arguing with a troll online. Your ultimate counter-attack strategy:", options: [
+                        { label: "Drop academic paper links, data charts, rigorous logic deduction. Crush their IQ 360 degrees.", val: 1 },
+                        { label: "Use the most vicious yet literary language to strike at their fragile ego and childhood trauma.", val: -1 },
+                        { label: "Argue twice, feel it's a waste of life. Block, call them an idiot in your head, go to sleep.", val: 0 }
+                    ]},
+                    { dim: 'vision', text: "[02:00 AM] Feel empty after the argument. If a UFO flew to your window to take you away, looking at shrinking Earth:", options: [
+                        { label: "Mind flashes to unpaid mortgage, new PS5, and half a watermelon left. Feel a bit of physical pain.", val: 1 },
+                        { label: "Ponder from Big Bang to the void of human consciousness. Feel a bizarre, fateful romantic release.", val: -1 },
+                        { label: "Finally no more clocking in! I couldn't stand that trash Earth for another second!", val: 0 }
+                    ]},
+                    { dim: 'recovery', text: "[02:30 AM] Alien asks: 'In the new higher-dimensional universe, choose your existence.' You say:", options: [
+                        { label: "'Give me a universe with clear rules, order, and clear goals. I've had enough of Earth's chaos.'", val: 1 },
+                        { label: "'Don't set any rules for me! Let me wander like the wind and go crazy across the stars!'", val: -1 },
+                        { label: "'Put me in an alarm-free sleep pod first. Let me sleep for 10,000 years.'", val: 0 }
+                    ]}
+                ],
+                types: {
+                    'ENTP': { title: 'CYBER TROLL', tags: ['High IQ Contarian', 'Wandering Ghost', 'Dead Well', 'Physical Flatline'], desc: '[Ne-Ti Dom] You live to find bugs in this boring world. Extremely smart, extremely punchable. You see through the boss\'s lies in 3 seconds, then anger colleagues from the most tricky angles. You love proposing disruptive plans in meetings, but are too lazy to execute them when everyone is amazed. To you, the world is a giant playground, and you are the one constantly pressing F5 to watch the jokes.' },
+                    'INTP': { title: 'QUANTUM IMMORTAL', tags: ['Unplugged Thinker', 'Wandering Ghost', 'Dead Well', 'Physical Flatline'], desc: '[Ti-Ne Dom] You built a Dyson Sphere in your mind, but in reality, you are too lazy to throw away takeout boxes. Your brain is a supercomputer running at full load, but the output port is unplugged. You are deeply exhausted by human red tape. While others fight for promotions, you just want to retreat to your mental bunker and ponder the ultimate truth of the universe. As long as you don\'t have to work, you are a god.' },
+                    'ENTJ': { title: 'RUTHLESS BULLDOZER', tags: ['Cyber Capitalist', 'Wandering Ghost', 'Dead Well', 'OCD Syndrome'], desc: '[Te-Ni Dom] You were born to rule this circus. You have no emotions, only KPIs and timelines. You try to fight inner emptiness with absolute reason and iron discipline. When others get emo late at night, you review today\'s execution efficiency. If anyone dares to talk about "emotional value" in your project, you will optimize them out without hesitation. You are the hardest gear in this broken machine.' },
+                    'INTJ': { title: 'DOOMSDAY ARCHITECT', tags: ['Tsundere Chess Player', 'Wandering Ghost', 'Dead Well', 'OCD Syndrome'], desc: '[Ni-Te Dom] This world is a piece of shit. You are like a mad scientist hiding in a dark corner planning to destroy the world. You ignore people, are extremely paranoid, and hold absolute contempt for mortals in your heart. But ironically, every time the team makes a mess, you curse while turning the tide with god-like code and plans. You call the world shit, but you still try to build a perfect mathematical model for this shit.' },
+                    'ENFP': { title: 'MANIC CYBER DRUNK', tags: ['Leaking Generator', 'Wandering Ghost', 'Instant Breakdown', 'Physical Flatline'], desc: '[Ne-Fi Dom] You are a walking chaos generator, jumping back and forth daily between "I want to change the world" and "I don\'t want to live anymore". Inspiration flows like a fountain, emotions like a tsunami, but execution ability is almost zero. You try to fill the black hole in your soul with alcohol, parties, and novelties. Others think you are a social butterfly; only you know that when you laugh the loudest in a crowd, your inner battery is below 1%.' },
+                    'INFP': { title: 'LEAKY SPONGEBOB', tags: ['Intermittent Emo Butterfly', 'Wandering Ghost', 'Instant Breakdown', 'Physical Flatline'], desc: '[Fi-Ne Dom] You live a highly fragmented life. You yearn for poetry and the horizon, but are firmly welded to the capitalist cubicle. You are a senior pessimistic romantic, extremely sensitive to surrounding emotions. A harsh word from someone can play out an 80-episode tragedy in your head. You complete your work relying on last-minute anxiety and late-night tears. Your soul is expensive, but in this world, it can only be sold cheap.' },
+                    'ENFJ': { title: 'CULT PROTECTOR', tags: ['Daddy PUA Master', 'Wandering Ghost', 'Instant Breakdown', 'OCD Syndrome'], desc: '[Fe-Ni Dom] You are an extremely worrying head butler, possessing terrifying empathy and brainwashing talents. You always try to save the corporate slaves around you with emotional grand narratives. You switch persona masks faster than switching keyboards, so slick it\'s scary. But in the dead of night when the mask comes off, you also fall into deep self-doubt: I healed everyone, but where is my own medicine?' },
+                    'INFJ': { title: 'TRAGIC PROPHET', tags: ['Spiritual Sacrifice', 'Wandering Ghost', 'Instant Breakdown', 'OCD Syndrome'], desc: '[Ni-Fe Dom] You seem to have a third eye, seeing through everyone\'s hypocrisy and the fate of this circus, yet you choose silence. A world-saving saint lives in your heart, but in reality, you are an autistic patient with severe social anxiety. You empathize too easily, often suffering backlash from others\' negative energy. You are like a prophet looking up at the stars from a garbage dump, soberly watching yourself sink.' },
+                    'ESTJ': { title: 'SPREADSHEET DICTATOR', tags: ['Order Maniac', 'Cyber Kong', 'Dead Well', 'OCD Syndrome'], desc: '[Te-Si Dom] You are the natural rebel against the universe\'s law of entropy! You are a walking humanoid task manager. What normal people see as "chaos" is absolutely zero tolerance for you. A second before the train of life derails, you hard-save with "Ctrl+S", then drag everyone back on track with undeniable rules. You don\'t believe in tears, you only believe in clock-in records and performance appraisals.' },
+                    'ISTJ': { title: 'RUSTED GEAR', tags: ['Lawful Tool', 'Cyber Kong', 'Dead Well', 'OCD Syndrome'], desc: '[Si-Te Dom] You are the boss\'s favorite perfect screw. You are extremely rule-abiding, anti-social, emotionless, like a precision instrument running on a set program. You firmly believe that as long as you work step by step, life will not collapse. Although you occasionally feel numb to the unchanging routine, as long as the DDL arrives, you will still deliver on time. You are always on time, always boring, always reliable.' },
+                    'ESFJ': { title: 'VAMPIRE OFFICE MOM', tags: ['Neighborhood Emperor', 'Cyber Kong', 'Instant Breakdown', 'OCD Syndrome'], desc: '[Fe-Si Dom] You care extremely about secular rules and the opinions of those around you. You try to arrange everyone in the team clearly, fussing over them like an old mother. But your good intentions often come with a strong desire for control. If someone doesn\'t follow your script or appreciate your favor, you fall into huge grievance and moral kidnapping. You wove a web with worldly wisdom, only to trap yourself inside it.' },
+                    'ISFJ': { title: 'ULTIMATE SCAPEGOAT', tags: ['People-Pleasing Slave', 'Cyber Kong', 'Instant Breakdown', 'OCD Syndrome'], desc: '[Si-Fe Dom] Maybe... can I call you mom? Your base color is gentle and submissive, good at sensing emotions, with super endurance. You live too tiredly, always silently taking on all the dirty and hard work, terrified of offending anyone. You are like a temperless sponge, sucking dry the surrounding resentment. You desperately crave recognition; once you don\'t get it, you fall into deep internal friction. Let yourself go, learn to say "Fuck off".' },
+                    'ESTP': { title: 'MONKEY HUSTLER', tags: ['Jungle Wild Dog', 'Cyber Kong', 'Dead Well', 'Physical Flatline'], desc: '[Se-Ti Dom] You are extremely realistic and extremely slippery. You deeply understand the operating rules of this circus, able to find the most comfortable slacking posture in various chaos and crises like a loach. You don\'t talk about the future or sentiment, only immediate interests and thrills. Rules to you are just for finding loopholes. You never have internal friction, because your motto is: As long as I have no morals, morality cannot kidnap me.' },
+                    'ISTP': { title: 'UNPLUGGED REAPER', tags: ['Cold-blooded Artisan', 'Cyber Kong', 'Dead Well', 'Physical Flatline'], desc: '[Ti-Se Dom] Am I... still alive? You have seen through those meaningless philosophical thoughts and social performances, losing interest in everything. The way you look at the world is like a top player who cleared the game, wiped the save 999 times, and finally realized: this game is just boring. You are extremely calm, extremely self-centered, using minimal effort to solve core problems, then disappearing at the speed of light. Your existence is the most silent protest against this noisy world.' },
+                    'ESFP': { title: 'GRAVEYARD CLOWN', tags: ['Desperate Vibe Group', 'Cyber Kong', 'Instant Breakdown', 'Physical Flatline'], desc: '[Se-Fi Dom] Turns out we are all clowns. You wear jokes on your body, like a walking corpse. You are the absolute core of social settings; as long as you are there, the room is never cold. You use high-decibel laughter and endless parties to cover up your inner panic. You are easily moved, and easily forget important things completely. You are like a monkey tap-dancing on a doomsday volcano, using carnival to resist nothingness.' },
+                    'ISFP': { title: 'DEAD CAPYBARA', tags: ['Sentient Bonsai', 'Cyber Kong', 'Instant Breakdown', 'Physical Flatline'], desc: '[Fi-Se Dom] You are aloof from the world, with zero fighting spirit. You only care about immediate little blessings, like whether today\'s lunch is good. Your first reaction to difficulty is to close your eyes and pretend to be a rock, just like a capybara. You don\'t fight or grab, because you feel this era is already rolled enough, better to quietly be a loser. You are the most flattened, yet most peaceful batch of people crushed by this high-speed train.' }
+                }
+            }
+        };
+
+        let currentLang = 'zh';
+        let questions = i18n[currentLang].qBank;
+        let typeMap = i18n[currentLang].types;
+
+        function toggleLang() {
+            currentLang = currentLang === 'zh' ? 'en' : 'zh';
+            questions = i18n[currentLang].qBank;
+            typeMap = i18n[currentLang].types;
+            
+            const btn = document.getElementById('btn-lang');
+            btn.innerText = currentLang === 'zh' ? 'LANG: EN' : 'LANG: ZH';
+            
+            const intro = document.getElementById('intro-card');
+            if (intro) {
+                intro.querySelector('h1').innerHTML = i18n[currentLang].introTitle;
+                intro.querySelector('p').innerHTML = i18n[currentLang].introDesc;
+                intro.querySelector('button').innerText = i18n[currentLang].startBtn;
+            }
+            
+            if (currentQuestionIndex < questions.length && document.getElementById(`card-q-${currentQuestionIndex}`)) {
+                const currentCard = document.getElementById(`card-q-${currentQuestionIndex}`);
+                const qTextEl = currentCard.querySelector('.question-text');
+                const optEls = currentCard.querySelectorAll('.option-btn span:nth-child(2)');
+                
+                const qData = questions[currentQuestionIndex];
+                qTextEl.innerText = qData.text;
+                optEls.forEach((el, idx) => {
+                    el.innerText = qData.options[idx].label;
+                });
+                updateHUD();
+            }
+            
+            if (currentQuestionIndex >= questions.length && document.querySelector('.result-card')) {
+                mainContainer.innerHTML = '';
+                showResult();
+            }
+        }
+
+        let isDarkMode = false;
+        function toggleTheme() {
+            isDarkMode = !isDarkMode;
+            const body = document.body;
+            
+            if (isDarkMode) {
+                body.classList.add('theme-dark');
+            } else {
+                body.classList.remove('theme-dark');
+            }
+        }
+        
+        let currentQuestionIndex = 0;
+        let historyLog = [];
+        let scores = { status: 0, vision: 0, mental: 0, recovery: 0 };
+        
+        const chaosSpace = document.getElementById('chaos-space');
+        const mainContainer = document.getElementById('main-container');
+        const hudProgress = document.getElementById('hud-progress');
+        const hudTime = document.getElementById('hud-time');
+        const btnUndo = document.getElementById('btn-undo');
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Backspace' && !btnUndo.disabled && currentQuestionIndex > 0 && currentQuestionIndex < questions.length) {
+                rewindQuestion();
+            }
+        });
+
+        function startQuiz() {
+            const intro = document.getElementById('intro-card');
+            intro.classList.add('card-exit');
+            setTimeout(() => {
+                intro.remove();
+                renderQuestionCard(true);
+            }, 500);
+            
+            baseStress = 1.5; 
+        }
+
+        function updateHUD() {
+            hudProgress.innerText = `${String(currentQuestionIndex + 1).padStart(2, '0')}/30`;
+            
+            if (currentQuestionIndex < questions.length) {
+                const qText = questions[currentQuestionIndex].text;
+                const timeMatch = qText.match(/\[(.*?)\]/);
+                if (timeMatch && timeMatch[1]) {
+                    hudTime.innerText = `CLK: ${timeMatch[1]}`;
+                    
+                    const parts = timeMatch[1].match(/(\d+):(\d+)\s*(AM|PM)/i);
+                    if (parts) {
+                        let hours = parseInt(parts[1], 10);
+                        const mins = parseInt(parts[2], 10);
+                        const ampm = parts[3].toUpperCase();
+                        
+                        if (hours === 12) hours = 0;
+                        if (ampm === 'PM') hours += 12;
+                        if (ampm === 'AM' && hours < 8) hours += 24;
+                        
+                        targetHourAngle = (hours * 30) + (mins * 0.5);
+                        const hourHand = document.getElementById('hour-hand');
+                        if (hourHand) hourHand.style.transform = `rotate(${targetHourAngle}deg)`;
+                    }
+                }
+            }
+            
+            btnUndo.disabled = (historyLog.length === 0);
+        }
+
+        function renderQuestionCard(isForward = true) {
+            if (currentQuestionIndex >= questions.length) {
+                showResult();
+                return;
+            }
+
+            updateHUD();
+
+            const q = questions[currentQuestionIndex];
+            const card = document.createElement('div');
+            card.className = `main-card ${isForward ? 'card-enter' : 'card-enter-reverse'}`;
+            card.id = `card-q-${currentQuestionIndex}`;
+            
+            let optionsHTML = '';
+            const labels = ['A', 'B', 'C'];
+            q.options.forEach((opt, index) => {
+                optionsHTML += `
+                    <button class="option-btn text-left" onclick="selectOption(${index})">
+                        <span class="option-letter">[${labels[index]}]</span>
+                        <span>${opt.label}</span>
+                    </button>
+                `;
+            });
+
+            card.innerHTML = `
+                <div class="card-header">
+                    <span>Q_${String(currentQuestionIndex + 1).padStart(2, '0')}.EXE</span>
+                    <span>[X]</span>
+                </div>
+                <div class="card-body">
+                    <div class="question-text">${q.text}</div>
+                    <div class="mt-auto flex flex-col">
+                        ${optionsHTML}
+                    </div>
+                </div>
+            `;
+
+            mainContainer.appendChild(card);
+        }
+
+        window.selectOption = function(optIndex) {
+            const q = questions[currentQuestionIndex];
+            const val = q.options[optIndex].val;
+            
+            scores[q.dim] += val;
+            const currentCard = document.getElementById(`card-q-${currentQuestionIndex}`);
+            const scatterCard = createScatterCard(q.text, ['A','B','C'][optIndex]);
+            
+            historyLog.push({
+                qIndex: currentQuestionIndex,
+                dim: q.dim,
+                val: val,
+                scatterElement: scatterCard
+            });
+
+            currentCard.classList.remove('card-enter', 'card-enter-reverse');
+            currentCard.classList.add('card-exit');
+            
+            baseStress += 0.2;
+
+            currentQuestionIndex++;
+            updateHUD();
+            
+            setTimeout(() => {
+                currentCard.remove();
+                renderQuestionCard(true);
+            }, 400);
+        };
+
+        window.rewindQuestion = function() {
+            if (historyLog.length === 0) return;
+
+            btnUndo.disabled = true;
+            const lastAction = historyLog.pop();
+            
+            scores[lastAction.dim] -= lastAction.val;
+            baseStress = Math.max(1, baseStress - 0.2);
+
+            const sc = lastAction.scatterElement;
+            sc.classList.remove('settled');
+            sc.classList.add('rewinding');
+
+            const currentCard = document.getElementById(`card-q-${currentQuestionIndex}`);
+            if (currentCard) {
+                currentCard.classList.remove('card-enter', 'card-enter-reverse');
+                currentCard.classList.add('card-exit-reverse');
+            }
+
+            currentQuestionIndex--;
+            updateHUD();
+
+            setTimeout(() => {
+                if (currentCard) currentCard.remove();
+                sc.remove();
+                renderQuestionCard(false); 
+            }, 450);
+        };
+
+        function createScatterCard(text, selectedOpt) {
+            const sc = document.createElement('div');
+            sc.className = 'scatter-card entering';
+            
+            // Generate coordinates avoiding the center
+            const rx = (Math.random() - 0.5) * 40; 
+            const ry = (Math.random() - 0.5) * 40; 
+            const rz = (Math.random() - 0.5) * 40; 
+            
+            // To balance scatter cards left/right, alternate sides based on index
+            const isLeftSide = currentQuestionIndex % 2 === 0;
+            
+            // Base offset from center
+            const sideOffset = (window.innerWidth / 2) * 0.4; // Push at least 40% out from center
+            let tx;
+            if (isLeftSide) {
+                // Left side: -sideOffset to -window width/2
+                tx = -sideOffset - Math.random() * (window.innerWidth/2 - 100); 
+            } else {
+                // Right side: sideOffset to window width/2
+                tx = sideOffset + Math.random() * (window.innerWidth/2 - 100);
+            }
+            
+            // Spread vertically
+            const ty = (Math.random() - 0.5) * (window.innerHeight - 200); 
+            const tz = -100 - Math.random() * 500; 
+
+            sc.innerHTML = `
+                <div class="scatter-title-bar">
+                    <span>ERR_LOG_${currentQuestionIndex + 1}.TXT</span>
+                    <span>_ X</span>
+                </div>
+                <div class="scatter-content">
+                    <div class="font-bold">${text}</div>
+                    <div class="mt-auto text-4xl font-black text-[var(--border-color)] text-right">>${selectedOpt}</div>
+                </div>
+            `;
+            
+            chaosSpace.appendChild(sc);
+
+            void sc.offsetWidth; 
+            sc.classList.remove('entering');
+            sc.classList.add('settled');
+            sc.style.transform = `translate3d(${tx}px, ${ty}px, ${tz}px) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg)`;
+
+            return sc;
+        }
+
+        function showResult() {
+            document.body.classList.add('black-hole-mode');
+            btnUndo.style.display = 'none';
+            
+            const calcPercent = (score, maxQuestions) => {
+                let p = ((score + maxQuestions) / (maxQuestions * 2)) * 100;
+                return Math.max(10, Math.min(90, p)); 
+            };
+
+            const ePercent = calcPercent(scores.status, 7);
+            const sPercent = calcPercent(scores.vision, 8);
+            const tPercent = calcPercent(scores.mental, 7);
+            const jPercent = calcPercent(scores.recovery, 8);
+
+            let typeCode = '';
+            typeCode += scores.status >= 0 ? 'E' : 'I';
+            typeCode += scores.vision >= 0 ? 'S' : 'N';
+            typeCode += scores.mental >= 0 ? 'T' : 'F';
+            typeCode += scores.recovery >= 0 ? 'J' : 'P';
+
+            baseStress = 25;
+
+            const finalResult = typeMap[typeCode] || typeMap['INFP']; 
+
+            setTimeout(() => {
+                mainContainer.style.alignItems = 'flex-start';
+                mainContainer.style.overflowY = 'auto';
+                mainContainer.style.pointerEvents = 'auto';
+                mainContainer.style.paddingTop = '3rem';
+                mainContainer.style.paddingBottom = '3rem';
+
+                const resCard = document.createElement('div');
+                resCard.className = 'result-card mx-auto';
+                resCard.style.animation = 'pixel-enter 0.8s steps(5, end) both';
+                
+                let tagsHTML = finalResult.tags.map(t => `<span class="bg-[#c0c0c0] text-black border-2 border-white border-r-gray-500 border-b-gray-500 px-2 py-1 text-sm">${t}</span>`).join(' ');
+
+                resCard.innerHTML = `
+                    <div class="text-sm font-bold uppercase tracking-widest mb-6 border-b-2 border-white pb-2 flex justify-between">
+                        <span>A:\> FATAL_ERROR_100%</span>
+                        <span class="text-[var(--accent-green)]">CODE: ${typeCode}</span>
+                    </div>
+                    <h1 class="text-5xl md:text-6xl font-black mb-6 uppercase tracking-tighter leading-none glitch-text" data-text="${finalResult.title}">
+                        ${finalResult.title}
+                    </h1>
+                    <div class="flex gap-2 mb-8 flex-wrap">
+                        ${tagsHTML}
+                    </div>
+                    <div class="text-lg font-bold leading-relaxed mb-8 border-l-4 border-white pl-6 py-2">
+                        ${finalResult.desc}
+                    </div>
+
+                    <!-- Progress Bars -->
+                    <div class="mb-10 font-ui">
+                        <div class="text-xs font-bold uppercase mb-1">能量: 沧桑督工(E) ${Math.round(ePercent)}% vs 卑微学徒(I) ${100 - Math.round(ePercent)}%</div>
+                        <div class="result-bar-container">
+                            <div class="result-bar-fill" style="width: ${ePercent}%"></div>
+                            <span class="result-bar-label label-left">E</span>
+                            <span class="result-bar-label label-right">I</span>
+                        </div>
+
+                        <div class="text-xs font-bold uppercase mb-1">视野: 赛博金刚(S) ${Math.round(sPercent)}% vs 迷茫游魂(N) ${100 - Math.round(sPercent)}%</div>
+                        <div class="result-bar-container">
+                            <div class="result-bar-fill" style="width: ${sPercent}%"></div>
+                            <span class="result-bar-label label-left">S</span>
+                            <span class="result-bar-label label-right">N</span>
+                        </div>
+
+                        <div class="text-xs font-bold uppercase mb-1">精神: 枯井无波(T) ${Math.round(tPercent)}% vs 随时破防(F) ${100 - Math.round(tPercent)}%</div>
+                        <div class="result-bar-container">
+                            <div class="result-bar-fill" style="width: ${tPercent}%"></div>
+                            <span class="result-bar-label label-left">T</span>
+                            <span class="result-bar-label label-right">F</span>
+                        </div>
+
+                        <div class="text-xs font-bold uppercase mb-1">回血: 强迫症候(J) ${Math.round(jPercent)}% vs 物理平躺(P) ${100 - Math.round(jPercent)}%</div>
+                        <div class="result-bar-container">
+                            <div class="result-bar-fill" style="width: ${jPercent}%"></div>
+                            <span class="result-bar-label label-left">J</span>
+                            <span class="result-bar-label label-right">P</span>
+                        </div>
+                    </div>
+
+                    <button class="win-btn w-full py-4 text-xl" onclick="location.reload()">
+                        > REBOOT_SYSTEM.EXE
+                    </button>
+                `;
+                mainContainer.appendChild(resCard);
+            }, 1000);
+        }
+
+        // --- Retro Pixelated Liquid Clock Animation ---
+        const blob1 = document.getElementById('blob-1');
+        const blob2 = document.getElementById('blob-2');
+        const blob3 = document.getElementById('blob-3');
+        const minuteHand = document.getElementById('minute-hand');
+        const hourHand = document.getElementById('hour-hand');
+
+        let baseStress = 1;
+        let timeTick = 0;
+        let targetHourAngle = 0;
+
+        function updateLiquidClock() {
+            // Make tick jumpy for pixel feel
+            timeTick += (0.01 * baseStress);
+            
+            // Generate Lissajous movements
+            const r1 = 20 + Math.sin(timeTick * 2.1) * 10 * baseStress;
+            const x1 = Math.cos(timeTick * 1.5) * r1;
+            const y1 = Math.sin(timeTick * 1.5) * r1;
+            
+            const r2 = 25 + Math.cos(timeTick * 1.8) * 15 * baseStress;
+            const x2 = Math.sin(-timeTick * 2.2) * r2;
+            const y2 = Math.cos(-timeTick * 2.2) * r2;
+            
+            const r3 = 15 + Math.sin(timeTick * 3.3) * 5 * baseStress;
+            const x3 = Math.sin(timeTick * 1.1) * r3 * 1.5;
+            const y3 = Math.sin(timeTick * 2.2) * r3;
+
+            // Apply transforms with step rounding to simulate low framerate/pixelation
+            const step = 5; // round to nearest 5px
+            const px1 = Math.round(x1 / step) * step;
+            const py1 = Math.round(y1 / step) * step;
+            const px2 = Math.round(x2 / step) * step;
+            const py2 = Math.round(y2 / step) * step;
+            const px3 = Math.round(x3 / step) * step;
+            const py3 = Math.round(y3 / step) * step;
+
+            if(blob1) blob1.style.transform = `translate(${px1}%, ${py1}%) scale(${1 + 0.2 * Math.sin(timeTick)}) rotate(${Math.round(timeTick*20)}deg)`;
+            if(blob2) blob2.style.transform = `translate(${px2}%, ${py2}%) scale(${1 + 0.3 * Math.cos(timeTick*1.3)}) rotate(${Math.round(-timeTick*15)}deg)`;
+            if(blob3) blob3.style.transform = `translate(${px3}%, ${py3}%) scale(${1 + 0.1 * Math.sin(timeTick*0.7)}) rotate(${Math.round(timeTick*30)}deg)`;
+
+            // Animate clock hands (stepped)
+            if(minuteHand) minuteHand.style.transform = `rotate(${Math.round((timeTick * 50 * baseStress)/6)*6}deg)`;
+
+            requestAnimationFrame(updateLiquidClock);
+        }
+        
+        requestAnimationFrame(updateLiquidClock);
+
+    </script>
+</body>
+</html>
